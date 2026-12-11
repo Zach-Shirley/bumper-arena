@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#070a18" />
+  <meta name="description" content="Knock the other bumpers off a shrinking platform. Hold grapple to swing and fling yourself." />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="./style.css" />
+  <title>Bumper Arena</title>
+</head>
+<body>
+  <canvas id="game" aria-label="Bumper Arena playfield"></canvas>
+
+  <div id="hud" hidden>
+    <div class="bar">
+      <button id="pause" class="icon" type="button" aria-label="Pause">❚❚</button>
+      <button id="mute" class="icon" type="button" aria-label="Mute sound">🔊</button>
+      <div class="pill"><b id="alive">8</b> left</div>
+    </div>
+    <ol id="board" aria-label="Leaderboard"></ol>
+    <button id="grapple" type="button"><i></i><span>GRAPPLE</span><small id="grapplekey">hold</small></button>
+  </div>
+
+  <div id="menu" class="screen">
+    <h1>BUMPER<span>ARENA</span></h1>
+    <p>Ram everyone off the shrinking platform.<br />Every knock-out makes you <b>heavier</b>.</p>
+    <button id="play" class="big" type="button">Play</button>
+    <div class="levels" role="radiogroup" aria-label="Bot difficulty">
+      <button type="button" role="radio" data-level="easy">Easy</button>
+      <button type="button" role="radio" data-level="normal">Normal</button>
+      <button type="button" role="radio" data-level="hard">Hard</button>
+    </div>
+    <div id="record" class="record"></div>
+    <ul class="how">
+      <li><b>Roll</b> <span class="touch">drag anywhere</span><span class="mouse">move the mouse, or WASD / arrows</span></li>
+      <li><b>Grapple</b> <span class="touch">hold the button</span><span class="mouse">hold click or Space</span> to swing, let go to fling</li>
+    </ul>
+    <button id="menumute" class="link" type="button">Sound: on</button>
+  </div>
+
+  <div id="paused" class="screen" hidden>
+    <h2>Paused</h2>
+    <button id="resume" class="big" type="button">Resume</button>
+    <button id="restart" class="alt" type="button">Restart</button>
+    <button id="quit" class="link" type="button">Menu</button>
+  </div>
+
+  <div id="over" class="screen" hidden>
+    <h2 id="overtitle">Knocked out</h2>
+    <div id="place" class="place">#4</div>
+    <div id="overstats" class="record"></div>
+    <button id="again" class="big" type="button">Play again</button>
+    <button id="tomenu" class="link" type="button">Menu</button>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
