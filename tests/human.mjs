@@ -5,7 +5,7 @@ for (const level of ["easy", "normal", "hard"]) {
   let life = 0, wins = 0, early = 0, self = 0; const N = 150;
   for (let i = 0; i < N; i++) {
     const s = createRound({ level, rng: mulberry32(i + 3), human: true }), m = s.pucks[0];
-    let f = 0;
+    let f = 0, held = 0;
     while (!s.over && m.alive) {
       if (f++ % 8 === 0) {
         const d = Math.hypot(m.x, m.y); let x, y;
@@ -15,6 +15,11 @@ for (const level of ["easy", "normal", "hard"]) {
           x = best.x - m.x; y = best.y - m.y;
         }
         const l = Math.hypot(x, y) || 1; m.ix = x / l; m.iy = y / l;
+        // GRAPPLE=1: also mash grapple and let go at a random moment, like a first-time player
+        if (process.env.GRAPPLE) {
+          if (held > 0) { if (--held === 0) m.wantAnchor = false; }
+          else if (d < s.R - 140 && s.rng() < 0.08) { m.wantAnchor = true; held = 3 + Math.floor(s.rng() * 5); }
+        }
       }
       step(s, 1 / 60);
       for (const e of s.events) if (e.type === "ko" && e.id === 0 && e.by < 0) self++;

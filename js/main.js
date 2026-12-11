@@ -1,4 +1,4 @@
-import { createRound, step, standings, alivePucks, arenaRadius, LEVELS, ANCHOR_COOLDOWN } from "./sim.js";
+import { createRound, step, standings, alivePucks, arenaRadius, flingTarget, LEVELS, ANCHOR_COOLDOWN } from "./sim.js";
 import * as audio from "./audio.js";
 
 const $ = (id) => document.getElementById(id);
@@ -340,6 +340,15 @@ function render(t) {
   const leader = top > 0 ? round.pucks.find((p) => p.alive && p.kos === top) : null;
   for (const p of round.pucks) if (!p.alive) drawPuck(p, t, false);
   for (const p of round.pucks) if (p.alive) drawPuck(p, t, p === leader);
+  const mine = me();
+  if (state === "play" && mine.alive && mine.anchor) {
+    const target = flingTarget(round, mine);
+    const v = Math.hypot(mine.vx, mine.vy) || 1;
+    const ex = target ? target.x : mine.x + (mine.vx / v) * 120, ey = target ? target.y : mine.y + (mine.vy / v) * 120;
+    ctx.strokeStyle = target ? "#fff" : "rgba(255,255,255,.4)"; ctx.lineWidth = target ? 4 : 3;
+    ctx.setLineDash([10, 10]); ctx.beginPath(); ctx.moveTo(mine.x, mine.y); ctx.lineTo(ex, ey); ctx.stroke(); ctx.setLineDash([]);
+    if (target) { ctx.beginPath(); ctx.arc(target.x, target.y, target.r + 9, 0, 7); ctx.stroke(); }
+  }
   ctx.globalCompositeOperation = "lighter";
   for (const q of particles) {
     const a = 1 - q.life / q.max;

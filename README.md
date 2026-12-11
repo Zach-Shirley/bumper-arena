@@ -4,7 +4,7 @@ Knock seven bot bumpers off a shrinking platform. Every knock-out makes you heav
 
 **Play:** https://zach-shirley.github.io/bumper-arena/
 
-**The twist: the grapple.** Hold it to plant an anchor and swing around it, building speed. Let go to fling yourself into someone. It also holds you up if you are sliding off the edge.
+**The twist: the grapple.** Hold it to plant an anchor and swing around it, building speed. Let go to fling yourself into someone: a dashed line shows who you are about to hit. It also holds you up if you are sliding off the edge.
 
 ## Controls
 - **Phone:** drag anywhere to roll, hold the GRAPPLE button to swing.

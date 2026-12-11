@@ -22,9 +22,9 @@ export const BOTS = [
 
 /** Platform radius over time: calm opening, steady shrink, then a squeeze that always ends the round. */
 export function arenaRadius(t) {
-  if (t < 6) return START_R;
-  if (t < 50) return START_R - (START_R - 170) * ((t - 6) / 44);
-  return Math.max(0, 170 - (t - 50) * 7);
+  if (t < 4) return START_R;
+  if (t < 36) return START_R - (START_R - 170) * ((t - 4) / 32);
+  return Math.max(0, 170 - (t - 36) * 7);
 }
 
 export const massFor = (kos) => 1 + kos * 0.28;
@@ -33,7 +33,7 @@ export const radiusFor = (kos) => BASE_RADIUS * Math.sqrt(1 + kos * 0.2);
 function makePuck(id, name, hue, x, y, human) {
   return {
     id, name, hue, human, x, y, vx: 0, vy: 0, kos: 0, mass: 1, r: BASE_RADIUS,
-    ix: 0, iy: 0, wantAnchor: false, anchor: null, cooldown: 0, glide: 0,
+    ix: 0, iy: 0, wantAnchor: false, anchor: null, cooldown: 0, glide: 0, fling: 0,
     alive: true, fall: 0, lastHitBy: -1, lastHitAt: -10, place: 0,
     ai: { timer: 0, target: -1, ix: 0, iy: 0, holdFor: 0 },
   };
@@ -72,11 +72,34 @@ function startAnchor(s, p) {
   s.events.push({ type: "anchor", id: p.id, x: ax, y: ay });
 }
 
-export function releaseAnchor(s, p) {
+/** The rival a release would aim at right now: the best one within about 55 degrees of the swing. */
+export function flingTarget(s, p) {
+  const v = Math.hypot(p.vx, p.vy) || 1;
+  let best = null, bestScore = 0;
+  for (const o of s.pucks) {
+    if (o === p || !o.alive) continue;
+    const dx = o.x - p.x, dy = o.y - p.y, d = Math.hypot(dx, dy) || 1;
+    const facing = (dx * p.vx + dy * p.vy) / (d * v);
+    if (facing < 0.57 || d > 450) continue;
+    const score = facing - d / 1200;
+    if (score > bestScore) { bestScore = score; best = o; }
+  }
+  return best;
+}
+
+export function releaseAnchor(s, p, aim = true) {
   if (!p.anchor) return;
   p.anchor = null;
   p.cooldown = ANCHOR_COOLDOWN;
   p.glide = 0.4;
+  p.fling = 0.65;
+  // the player's fling homes in on a rival that is roughly ahead; bots have to time theirs
+  const target = aim && p.human ? flingTarget(s, p) : null;
+  if (target) {
+    const dx = target.x + target.vx * 0.12 - p.x, dy = target.y + target.vy * 0.12 - p.y;
+    const d = Math.hypot(dx, dy) || 1, v = Math.hypot(p.vx, p.vy);
+    p.vx = (dx / d) * v; p.vy = (dy / d) * v;
+  }
   s.events.push({ type: "fling", id: p.id, x: p.x, y: p.y, speed: Math.hypot(p.vx, p.vy) });
 }
 
@@ -184,10 +207,14 @@ function collide(s, a, b) {
   a.lastHitBy = b.id; a.lastHitAt = s.t;
   b.lastHitBy = a.id; b.lastHitAt = s.t;
   a.glide = Math.max(a.glide, 0.12); b.glide = Math.max(b.glide, 0.12);
+  // a fling that connects spends its momentum on the target, so you don't follow them over the edge
+  for (const [hitter, other, ahead] of [[a, b, share > 0.5], [b, a, share < 0.5]]) {
+    if (hitter.fling > 0 && ahead && !other.anchor) { hitter.vx *= 0.25; hitter.vy *= 0.25; hitter.fling = 0; hitter.glide = 0; }
+  }
   // a solid hit snaps the loser's rope
   if (closing > 230) {
     const loser = share > 0.5 ? b : a;
-    if (loser.anchor) { releaseAnchor(s, loser); loser.wantAnchor = false; }
+    if (loser.anchor) { releaseAnchor(s, loser, false); loser.fling = 0; loser.wantAnchor = false; }
   }
   s.events.push({ type: "hit", a: a.id, b: b.id, power: closing, x: a.x + nx * a.r, y: a.y + ny * a.r });
 }
@@ -200,6 +227,7 @@ export function step(s, dt) {
     if (!p.human) botControl(s, p, dt);
     p.cooldown = Math.max(0, p.cooldown - dt);
     p.glide = Math.max(0, p.glide - dt);
+    p.fling = Math.max(0, p.fling - dt);
     if (p.wantAnchor && !p.anchor && p.cooldown <= 0) startAnchor(s, p);
     if (p.anchor) {
       const an = p.anchor;
@@ -225,6 +253,11 @@ export function step(s, dt) {
       p.vx += ix * a * dt; p.vy += iy * a * dt;
       const k = Math.exp(-(p.glide > 0 ? DRAG * 0.35 : DRAG) * dt);
       p.vx *= k; p.vy *= k;
+      // a fling that missed digs in as it nears the edge
+      if (p.fling > 0 && p.x * p.vx + p.y * p.vy > 0 && Math.hypot(p.x, p.y) > s.R - 120) {
+        const brake = Math.exp(-7 * dt);
+        p.vx *= brake; p.vy *= brake;
+      }
       p.x += p.vx * dt; p.y += p.vy * dt;
     }
   }
