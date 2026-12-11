@@ -221,7 +221,7 @@ function collide(s, a, b) {
 
 export function step(s, dt) {
   s.t += dt;
-  s.R = arenaRadius(s.t);
+  if (!s.over) s.R = arenaRadius(s.t); // the platform holds still once there is a winner
   for (const p of s.pucks) {
     if (!p.alive) { if (p.fall > 0) p.fall += dt; continue; }
     if (!p.human) botControl(s, p, dt);

@@ -43,7 +43,7 @@ h2 { margin: 0; font-size: 30px; font-weight: 900; }
 .mouse { display: none; }
 @media (hover: hover) and (pointer: fine) { .mouse { display: inline; } .touch { display: none; } }
 .place { font-size: 76px; font-weight: 900; line-height: 1; text-shadow: 0 0 30px rgba(85,230,255,.7); }
-#over { background: radial-gradient(circle at 50% 42%, rgba(8,12,32,.55), rgba(4,6,18,.82)); }
+#over { background: radial-gradient(circle at 50% 42%, rgba(8,12,32,.82), rgba(4,6,18,.9)); }
 
 @media (max-height: 520px) {
   .screen { gap: 8px; padding: 10px; }
