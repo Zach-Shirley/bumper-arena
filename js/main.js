@@ -9,13 +9,15 @@ const save = (k, v) => { try { localStorage.setItem(KEY + k, JSON.stringify(v));
 
 let level = LEVELS[load("level", "normal")] ? load("level", "normal") : "normal";
 const stats = load("stats", {});
-let learned = load("grappled", false);
+// the grapple lesson ends once you have let go on a locked target
+let learned = load("coached", false);
+let coachMiss = 0;
 audio.setMuted(load("muted", false));
 
 let state = "menu"; // menu | play | pause | over
 let round = createRound({ level, human: false });
 let countdown = 0, overDelay = 0, recorded = false, acc = 0, hitStop = 0, shake = 0, slow = 0;
-let particles = [], floaters = [], trails = new Map();
+let particles = [], floaters = [], rings = [], trails = new Map(), bumps = new Map(), punch = 0;
 let W = 0, H = 0, dpr = 1;
 const cam = { x: 0, y: 0, scale: 1 };
 
@@ -107,7 +109,7 @@ function startRound() {
   audio.unlock();
   document.activeElement?.blur?.();
   round = createRound({ level });
-  particles = []; floaters = []; trails = new Map();
+  clearEffects(); coachMiss = 0;
   stick = null; grappleSources.clear();
   countdown = 1.2; recorded = false; overDelay = 0; slow = 0; hitStop = 0; acc = 0;
   cam.x = me().x * 0.5; cam.y = me().y * 0.5; cam.scale = targetScale();
@@ -117,7 +119,7 @@ function startRound() {
 function pause() { state = "pause"; keys.clear(); grappleSources.clear(); stick = null; me().wantAnchor = false; show("paused"); }
 function resume() { document.activeElement?.blur?.(); state = "play"; show(null); }
 function toMenu() {
-  state = "menu"; round = createRound({ level, human: false }); particles = []; floaters = []; trails = new Map();
+  state = "menu"; round = createRound({ level, human: false }); clearEffects();
   $("hud").hidden = true; show("menu"); renderRecord();
 }
 function finish() {
@@ -181,6 +183,14 @@ function updateHud() {
 }
 
 // ---------- effects ----------
+function clearEffects() { particles = []; floaters = []; rings = []; trails = new Map(); bumps = new Map(); punch = 0; shake = 0; }
+const ring = (x, y, hue, size, width) => rings.push({ x, y, hue, size, width, life: 0 });
+// squash along the line of impact, plus a white flash
+function bump(p, x, y, k) {
+  const old = bumps.get(p.id);
+  if (old && old.life < 0.15 && old.k > k) return;
+  bumps.set(p.id, { angle: Math.atan2(y - p.y, x - p.x), k, life: 0 });
+}
 function burst(x, y, hue, n, speed) {
   for (let i = 0; i < n; i++) {
     const a = Math.random() * 6.283, v = speed * (0.3 + Math.random());
@@ -197,21 +207,31 @@ function handleEvents() {
       const mine = live && (e.a === 0 || e.b === 0);
       const k = Math.min(1, e.power / 600);
       burst(e.x, e.y, 50, 4 + Math.floor(k * 18), 90 + k * 260);
+      if (k > 0.12) { bump(round.pucks[e.a], e.x, e.y, k); bump(round.pucks[e.b], e.x, e.y, k); }
+      if (k > 0.35) ring(e.x, e.y, 48, 30 + k * 70, 3 + k * 6);
       if (live) audio.sfx.hit(e.power, mine ? 1 : 0.35);
       if (mine && k > 0.3) {
-        shake = Math.max(shake, k * 12);
-        if (k > 0.6) { hitStop = 0.06; floater(k > 0.85 ? "SMASH!" : "WHAM!", e.x, e.y - 30, 48, 30); navigator.vibrate?.(30); }
+        shake = Math.max(shake, k * 14);
+        // the harder the hit, the longer the freeze frame
+        hitStop = Math.max(hitStop, 0.02 + k * k * 0.09);
+        punch = Math.max(punch, k * 0.07);
+        if (k > 0.6) {
+          // one shout at a time, or a pile-up turns into unreadable text
+          if (!floaters.some((f) => f.shout && f.life < 0.6)) { floater(k > 0.85 ? "SMASH!" : "WHAM!", e.x, e.y - 30, 48, k > 0.85 ? 38 : 30); floaters.at(-1).shout = true; }
+          navigator.vibrate?.(30);
+        }
         else navigator.vibrate?.(10);
       }
     } else if (e.type === "ko") {
       const v = round.pucks[e.id], by = e.by >= 0 ? round.pucks[e.by] : null;
       burst(e.x, e.y, v.hue, 34, 260);
+      ring(e.x, e.y, v.hue, 120, 9);
       if (!live) continue;
       audio.sfx.ko(e.by === 0);
       if (e.by === 0 && by.alive) {
         floater(`${v.name} is out!`, e.x * 0.8, e.y * 0.8, v.hue, 26);
         floater("HEAVIER +1", by.x, by.y - 50, 185, 22);
-        shake = Math.max(shake, 10); slow = 0.35; navigator.vibrate?.([20, 30, 40]);
+        shake = Math.max(shake, 12); punch = 0.09; slow = 0.35; navigator.vibrate?.([20, 30, 40]);
       } else floater(by ? `${by.name} ✕ ${v.name}` : `${v.name} fell`, e.x * 0.8, e.y * 0.8, v.hue, 18);
     } else if (e.type === "anchor") {
       if (live && e.id === 0) { audio.sfx.anchor(); }
@@ -219,7 +239,10 @@ function handleEvents() {
       burst(e.x, e.y, round.pucks[e.id].hue, 8, 120);
       if (live && e.id === 0) {
         audio.sfx.fling();
-        if (!learned) { learned = true; save("grappled", true); }
+        if (!learned && !grappleSources.size) {
+          if (e.aimed) { learned = true; save("coached", true); floater("NICE FLING!", e.x, e.y - 60, 185, 30); }
+          else coachMiss = 2.5;
+        }
       }
     }
   }
@@ -231,7 +254,8 @@ const backdrop = document.createElement("canvas");
 
 function resize() {
   W = window.innerWidth; H = window.innerHeight;
-  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  // very large screens render at a capped resolution so the frame rate holds up
+  dpr = Math.min(window.devicePixelRatio || 1, 2, Math.max(1, Math.sqrt(4.2e6 / (W * H))));
   canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
   // the sky never changes, so paint it once and copy it each frame
   backdrop.width = canvas.width; backdrop.height = canvas.height;
@@ -268,13 +292,23 @@ function drawPlatform(t) {
   const shrinking = soon < R - 1;
   if (shrinking) {
     ctx.fillStyle = `rgba(255,70,120,${0.13 + 0.07 * Math.sin(t * 6)})`;
-    ctx.beginPath(); ctx.arc(0, 0, R, 0, 7); ctx.arc(0, 0, Math.max(0, soon), 0, 7, true); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.arc(0, 0, Math.max(0, soon), Math.PI * 2, 0, true); ctx.fill();
   }
   // glow as two wide faint strokes: far cheaper than a canvas shadow on a circle this big
   const edge = shrinking ? "255,95,147" : "85,230,255";
   for (const [width, alpha] of [[26, 0.09], [14, 0.2], [6, 1]]) {
     ctx.strokeStyle = `rgba(${edge},${alpha})`; ctx.lineWidth = width;
     ctx.beginPath(); ctx.arc(0, 0, R, 0, 7); ctx.stroke();
+  }
+}
+
+function sampleTrails() {
+  for (const p of round.pucks) {
+    const trail = trails.get(p.id) || [];
+    if (p.alive && Math.hypot(p.vx, p.vy) > 260) trail.push({ x: p.x, y: p.y });
+    else trail.shift();
+    if (trail.length > 10) trail.shift();
+    trails.set(p.id, trail);
   }
 }
 
@@ -287,10 +321,6 @@ function drawPuck(p, t, leader) {
   }
   const trail = trails.get(p.id) || [];
   const speed = Math.hypot(p.vx, p.vy);
-  if (p.alive && speed > 260) trail.push({ x: p.x, y: p.y });
-  else trail.shift();
-  while (trail.length > 10) trail.shift();
-  trails.set(p.id, trail);
   trail.forEach((q, i) => {
     ctx.fillStyle = `hsla(${p.hue},95%,65%,${(i / trail.length) * 0.3})`;
     ctx.beginPath(); ctx.arc(q.x, q.y, p.r * (0.4 + 0.6 * i / trail.length), 0, 7); ctx.fill();
@@ -305,6 +335,11 @@ function drawPuck(p, t, leader) {
   ctx.globalAlpha = alpha;
   ctx.translate(p.x, p.y); ctx.scale(scale, scale);
   ctx.fillStyle = "rgba(0,0,0,.28)"; ctx.beginPath(); ctx.arc(0, 7, p.r, 0, 7); ctx.fill();
+  const hit = bumps.get(p.id);
+  if (hit) {
+    const squash = hit.k * 0.34 * Math.exp(-hit.life * 11) * Math.cos(hit.life * 34);
+    ctx.rotate(hit.angle); ctx.scale(1 - squash, 1 + squash); ctx.rotate(-hit.angle);
+  }
   ctx.fillStyle = `hsl(${p.hue},85%,38%)`; ctx.beginPath(); ctx.arc(0, 0, p.r, 0, 7); ctx.fill();
   ctx.fillStyle = `hsl(${p.hue},95%,63%)`; ctx.beginPath(); ctx.arc(0, -2, p.r * 0.76, 0, 7); ctx.fill();
   ctx.fillStyle = "rgba(255,255,255,.35)"; ctx.beginPath(); ctx.ellipse(-p.r * 0.25, -p.r * 0.42, p.r * 0.28, p.r * 0.15, -0.5, 0, 7); ctx.fill();
@@ -315,6 +350,10 @@ function drawPuck(p, t, leader) {
     const ex = side * p.r * 0.3 + lx * p.r * 0.18, ey = -2 + ly * p.r * 0.18;
     ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(ex, ey, p.r * 0.23, 0, 7); ctx.fill();
     ctx.fillStyle = "#10132a"; ctx.beginPath(); ctx.arc(ex + lx * p.r * 0.09, ey + ly * p.r * 0.09, p.r * 0.12, 0, 7); ctx.fill();
+  }
+  if (hit && hit.life < 0.14) {
+    ctx.fillStyle = `rgba(255,255,255,${(1 - hit.life / 0.14) * Math.min(0.85, hit.k * 1.3)})`;
+    ctx.beginPath(); ctx.arc(0, 0, p.r, 0, 7); ctx.fill();
   }
   ctx.restore();
   if (p.alive) {
@@ -333,7 +372,7 @@ function render(t) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.save();
   ctx.translate(W / 2 + (Math.random() - 0.5) * shake, H / 2 + (Math.random() - 0.5) * shake);
-  ctx.scale(cam.scale, cam.scale);
+  ctx.scale(cam.scale * (1 + punch), cam.scale * (1 + punch));
   ctx.translate(-cam.x, -cam.y);
   drawPlatform(t);
   const top = Math.max(...round.pucks.filter((p) => p.alive).map((p) => p.kos), 0);
@@ -350,11 +389,18 @@ function render(t) {
     if (target) { ctx.beginPath(); ctx.arc(target.x, target.y, target.r + 9, 0, 7); ctx.stroke(); }
   }
   ctx.globalCompositeOperation = "lighter";
+  for (const q of rings) {
+    const k = q.life / 0.32;
+    ctx.strokeStyle = `hsla(${q.hue},100%,75%,${1 - k})`; ctx.lineWidth = q.width * (1 - k) + 1;
+    ctx.beginPath(); ctx.arc(q.x, q.y, 8 + q.size * (1 - (1 - k) ** 3), 0, 7); ctx.stroke();
+  }
+  ctx.lineCap = "round";
   for (const q of particles) {
     const a = 1 - q.life / q.max;
-    ctx.fillStyle = `hsla(${q.hue},100%,65%,${a})`;
-    ctx.beginPath(); ctx.arc(q.x, q.y, q.size * a + 0.5, 0, 7); ctx.fill();
+    ctx.strokeStyle = `hsla(${q.hue},100%,65%,${a})`; ctx.lineWidth = q.size * a + 1;
+    ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(q.x - q.vx * 0.045, q.y - q.vy * 0.045); ctx.stroke();
   }
+  ctx.lineCap = "butt";
   ctx.globalCompositeOperation = "source-over";
   for (const f of floaters) {
     ctx.globalAlpha = Math.min(1, (1.1 - f.life) * 3);
@@ -375,9 +421,22 @@ function render(t) {
   if (countdown > 0) banner(countdown > 0.45 ? "Ready…" : "GO!", H * 0.34, 46);
   else {
     const touch = matchMedia("(pointer: coarse)").matches;
-    if (round.t < 5) banner(touch ? "Drag to roll. Ram them off!" : "Mouse or WASD to roll. Ram them off!", H * 0.2, 18);
-    else if (!learned && me().alive && round.t < 20) banner(touch ? "Hold GRAPPLE, let go to fling" : "Hold click or Space, let go to fling", H * 0.2, 18);
+    if (round.t < 3 && !me().anchor) banner(touch ? "Drag to roll. Ram them off!" : "Mouse or WASD to roll. Ram them off!", H * 0.2, 18);
+    const lesson = coachStep();
+    if (lesson === "hold") banner(touch ? "Now try it: HOLD the GRAPPLE button" : "Now try it: HOLD Space or the mouse button", H * 0.2, 18);
+    else if (lesson === "swing") { banner("Keep holding…", H * 0.2, 22); banner("wait for the ring to lock on", H * 0.2 + 28, 16); }
+    else if (lesson === "release") banner("LET GO!", H * 0.2 + 8, 40);
+    else if (lesson === "missed") banner("Close! Let go when the ring appears", H * 0.2, 18);
   }
+}
+
+/** Which part of the grapple lesson to show right now, if any. */
+function coachStep() {
+  const p = me();
+  if (learned || state !== "play" || countdown > 0 || !p.alive || round.over) return null;
+  if (p.anchor) return flingTarget(round, p) ? "release" : "swing";
+  if (coachMiss > 0) return "missed";
+  return round.t >= 3 && round.t < 30 && p.cooldown <= 0 ? "hold" : null;
 }
 
 function banner(text, y, size) {
@@ -398,12 +457,17 @@ function frame(now) {
       if (before > 0.45 && countdown <= 0.45) audio.sfx.go();
     } else if (hitStop > 0) hitStop -= dt;
     else {
-      acc += dt * (slow > 0 ? 0.45 : 1);
+      // the first time round, time slows while you swing so there is a moment to react
+      const lesson = coachStep();
+      const speed = lesson === "release" ? 0.3 : lesson === "swing" ? 0.6 : slow > 0 ? 0.45 : 1;
+      acc += dt * speed;
       let n = 0;
       while (acc >= 1 / 60 && n < 3) {
         if (state === "play") readInput();
+        for (const q of round.pucks) { q.px = q.x; q.py = q.y; }
         step(round, 1 / 60);
         handleEvents();
+        sampleTrails();
         acc -= 1 / 60; n++;
       }
       if (n === 3) acc = 0;
@@ -416,14 +480,24 @@ function frame(now) {
     // the menu and result screens keep a bot match going behind them
     if (round.over && state !== "play") {
       overDelay += dt;
-      if (overDelay > 3) { overDelay = 0; round = createRound({ level, human: false }); trails = new Map(); }
+      if (overDelay > 3) { overDelay = 0; round = createRound({ level, human: false }); trails = new Map(); bumps = new Map(); }
     }
-    for (const q of particles) { q.life += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 0.94; q.vy *= 0.94; }
+    const drag = 0.94 ** (dt * 60);
+    for (const q of particles) { q.life += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= drag; q.vy *= drag; }
     particles = particles.filter((q) => q.life < q.max);
     for (const f of floaters) f.life += dt;
     floaters = floaters.filter((f) => f.life < 1.1);
+    for (const q of rings) q.life += dt;
+    rings = rings.filter((q) => q.life < 0.32);
+    for (const q of bumps.values()) q.life += dt;
     shake = Math.max(0, shake - dt * 45);
+    punch *= Math.exp(-9 * dt);
+    coachMiss = Math.max(0, coachMiss - dt);
   }
+  // the simulation runs at 60 steps a second; draw in between steps so faster screens stay smooth
+  const mix = Math.min(1, acc * 60);
+  const actual = round.pucks.map((q) => [q.x, q.y]);
+  for (const q of round.pucks) if (q.px !== undefined) { q.x = q.px + (q.x - q.px) * mix; q.y = q.py + (q.y - q.py) * mix; }
   // camera: frame the whole platform when it fits, otherwise follow you
   const want = targetScale();
   cam.scale += (want - cam.scale) * Math.min(1, dt * 3);
@@ -433,7 +507,9 @@ function frame(now) {
   cam.x += (tx - cam.x) * Math.min(1, dt * 5);
   cam.y += (ty - cam.y) * Math.min(1, dt * 5);
   render(clock);
+  round.pucks.forEach((q, i) => { [q.x, q.y] = actual[i]; });
   if (state === "play") updateHud();
+  grappleBtn.classList.toggle("teach", coachStep() === "hold");
   requestAnimationFrame(frame);
 }
 

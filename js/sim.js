@@ -100,7 +100,7 @@ export function releaseAnchor(s, p, aim = true) {
     const d = Math.hypot(dx, dy) || 1, v = Math.hypot(p.vx, p.vy);
     p.vx = (dx / d) * v; p.vy = (dy / d) * v;
   }
-  s.events.push({ type: "fling", id: p.id, x: p.x, y: p.y, speed: Math.hypot(p.vx, p.vy) });
+  s.events.push({ type: "fling", id: p.id, x: p.x, y: p.y, speed: Math.hypot(p.vx, p.vy), aimed: !!target });
 }
 
 function botThink(s, p, L) {

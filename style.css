@@ -25,6 +25,8 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 #grapple small { position: relative; font-size: 11px; opacity: .75; }
 #grapple.cooling { box-shadow: none; border-color: rgba(120,160,220,.3); }
 #grapple.on { background: rgba(60,130,200,.9); transform: scale(.95); }
+#grapple.teach { border-color: #fff; animation: teach .9s ease-in-out infinite; }
+@keyframes teach { 0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255,255,255,.75); } 50% { transform: scale(1.12); box-shadow: 0 0 0 16px rgba(255,255,255,0); } }
 
 .screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 14px; padding: 20px; overflow-y: auto; text-align: center; background: radial-gradient(circle at 50% 42%, rgba(8,12,32,.62), rgba(4,6,18,.9)); }
 h1 { margin: 0; font-size: clamp(42px, 13vw, 74px); line-height: .95; font-weight: 900; letter-spacing: .04em; color: var(--cy); text-shadow: 0 0 26px rgba(85,230,255,.6); }
