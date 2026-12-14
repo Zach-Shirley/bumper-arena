@@ -45,6 +45,8 @@ export const sfx = {
     tone(520 + k * 200, 0.06, "square", (0.04 + k * 0.1) * volume, 0.5);
     if (k > 0.5) noise(0.14, 1800, 300, 0.22 * volume);
   },
+  post(volume = 1) { tone(880, 0.09, "square", 0.1 * volume, 0.6); tone(330, 0.12, "sine", 0.2 * volume, 1.6); },
+  crown(mine) { if (mine) [0, 7, 12].forEach((s, i) => tone(523 * 2 ** (s / 12), 0.14, "triangle", 0.18, 1, i * 0.06)); else tone(392, 0.1, "triangle", 0.08, 0.8); },
   anchor() { tone(700, 0.08, "square", 0.08, 1.5); },
   fling() { noise(0.28, 500, 2600, 0.2); },
   ko(mine) {

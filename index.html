@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#070a18" />
-  <meta name="description" content="Knock the other bumpers off a shrinking platform. Hold grapple to swing and fling yourself." />
+  <meta name="description" content="Knock the other bumpers off a shrinking platform. Four arenas, three modes, and a grapple that swings and flings you." />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="./style.css" />
   <title>Bumper Arena</title>
@@ -16,7 +16,7 @@
     <div class="bar">
       <button id="pause" class="icon" type="button" aria-label="Pause">❚❚</button>
       <button id="mute" class="icon" type="button" aria-label="Mute sound">🔊</button>
-      <div class="pill"><b id="alive">8</b> left</div>
+      <div class="pill" id="status"><b>8</b> left</div>
     </div>
     <ol id="board" aria-label="Leaderboard"></ol>
     <button id="grapple" type="button"><i></i><span>GRAPPLE</span><small id="grapplekey">hold</small></button>
@@ -26,12 +26,26 @@
     <h1>BUMPER<span>ARENA</span></h1>
     <p>Ram everyone off the shrinking platform.<br />Every knock-out makes you <b>heavier</b>.</p>
     <button id="play" class="big" type="button">Play</button>
+    <div class="levels" role="radiogroup" aria-label="Mode">
+      <button type="button" role="radio" data-mode="knockout">Knockout</button>
+      <button type="button" role="radio" data-mode="teams">Teams</button>
+      <button type="button" role="radio" data-mode="crown">Crown</button>
+    </div>
+    <div class="levels arenas" role="radiogroup" aria-label="Arena">
+      <button type="button" role="radio" data-arena="mix">Mix</button>
+      <button type="button" role="radio" data-arena="classic">Classic</button>
+      <button type="button" role="radio" data-arena="donut">Donut</button>
+      <button type="button" role="radio" data-arena="pinball">Pinball</button>
+      <button type="button" role="radio" data-arena="ice">Ice Hex</button>
+    </div>
     <div class="levels" role="radiogroup" aria-label="Bot difficulty">
       <button type="button" role="radio" data-level="easy">Easy</button>
       <button type="button" role="radio" data-level="normal">Normal</button>
       <button type="button" role="radio" data-level="hard">Hard</button>
     </div>
+    <div id="blurb" class="record"></div>
     <div id="record" class="record"></div>
+    <button id="lockerbtn" class="alt" type="button">Locker <span id="lockercount"></span></button>
     <ul class="how">
       <li><b>Roll</b> <span class="touch">drag anywhere</span><span class="mouse">move the mouse, or WASD / arrows</span></li>
       <li><b>Grapple</b> <span class="touch">hold the button</span><span class="mouse">hold click or Space</span> to swing, let go to fling</li>
@@ -50,8 +64,17 @@
     <h2 id="overtitle">Knocked out</h2>
     <div id="place" class="place">#4</div>
     <div id="overstats" class="record"></div>
+    <ul id="unlocks" class="unlocks"></ul>
     <button id="again" class="big" type="button">Play again</button>
     <button id="tomenu" class="link" type="button">Menu</button>
+  </div>
+
+  <div id="locker" class="screen" hidden>
+    <h2>Locker</h2>
+    <canvas id="preview" width="192" height="192" aria-label="Your bumper"></canvas>
+    <div id="looks"></div>
+    <ul id="goals" class="goals"></ul>
+    <button id="lockerback" class="big" type="button">Back</button>
   </div>
 
   <script type="module" src="./js/main.js"></script>
