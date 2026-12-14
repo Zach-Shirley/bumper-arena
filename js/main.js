@@ -644,7 +644,7 @@ function frame(now) {
       // the first time round, time slows while you swing so there is a moment to react
       const lesson = coachStep();
       // once you are out of a team round, fast-forward to the finish
-      const watching = state === "play" && round.mode === "teams" && !me().alive && !round.over && overDelay > 1;
+      const watching = state === "play" && round.mode === "teams" && !me().alive && !round.over && me().fall > 1;
       const speed = lesson === "release" ? 0.3 : lesson === "swing" ? 0.6 : slow > 0 ? 0.45 : watching ? 2.6 : 1;
       acc += dt * speed;
       let n = 0;
@@ -660,9 +660,9 @@ function frame(now) {
     }
     slow = Math.max(0, slow - dt);
     // knockout ends for you when you fall; teams and crown run to their finish
-    if (state === "play" && (round.over || (!me().alive && round.mode !== "crown"))) {
+    if (state === "play" && (round.over || (!me().alive && round.mode === "knockout"))) {
       overDelay += dt;
-      if (!recorded && overDelay > 1.1 && (round.over || round.mode === "knockout")) { recorded = true; finish(); }
+      if (!recorded && overDelay > 1.1) { recorded = true; overDelay = 0; finish(); }
     }
     // the menu and result screens keep a bot match going behind them
     if (round.over && state !== "play") {
