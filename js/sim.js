@@ -170,8 +170,9 @@ function botThink(s, p, L) {
   const dist = Math.hypot(p.x, p.y);
   const hole = holeOf(s), ice = s.arena === "ice";
   const soonR = arenaRadius(s.t + 0.8, s.mode);
-  // never wider than the ground allows, or a narrow ring reads as danger everywhere
-  const margin = Math.min(L.edge * (ice ? 1.35 : 1), (soonR - hole) * 0.42);
+  // on a narrow ring the margin shrinks with it, or everywhere reads as danger
+  const wanted = L.edge * (ice ? 1.35 : 1);
+  const margin = hole ? Math.min(wanted, (soonR - hole) * 0.42) : wanted;
   // where will I be shortly, compared with where the edge will be
   const look = ice ? 0.5 : 0.35;
   const fx = p.x + p.vx * look, fy = p.y + p.vy * look;
@@ -317,12 +318,14 @@ function collide(s, a, b) {
   const aDrive = Math.max(0, a.vx * nx + a.vy * ny);
   const bDrive = Math.max(0, -(b.vx * nx + b.vy * ny));
   // hits start soft and reach full strength twelve seconds in, so nobody is out on the first touch
+  // you get a few seconds to find the controls before a bump can carry you far (not on Hard)
+  const braced = (p) => (p.human && s.t < 6 && s.level !== "hard" ? 0.45 : 1);
   const heat = (0.6 + 0.4 * Math.min(1, s.t / 12)) * (friends ? 0.4 : 1);
   const j = ((closing * 1.5 + 55) * heat) / (ima + imb);
   const share = (aDrive + 40) / (aDrive + bDrive + 80);
   const toB = j * (0.55 + 0.9 * share), toA = j * (0.55 + 0.9 * (1 - share));
-  a.vx -= nx * toA * ima; a.vy -= ny * toA * ima;
-  b.vx += nx * toB * imb; b.vy += ny * toB * imb;
+  a.vx -= nx * toA * ima * braced(a); a.vy -= ny * toA * ima * braced(a);
+  b.vx += nx * toB * imb * braced(b); b.vy += ny * toB * imb * braced(b);
   if (!friends) {
     a.lastHitBy = b.id; a.lastHitAt = s.t; a.lastHitFling = b.fling > 0;
     b.lastHitBy = a.id; b.lastHitAt = s.t; b.lastHitFling = a.fling > 0;

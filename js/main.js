@@ -35,6 +35,7 @@ const cam = { x: 0, y: 0, scale: 1 };
 const keys = new Set();
 let stick = null; // touch joystick {id, ox, oy, x, y}
 let mouse = null; // last mouse position, when the mouse is steering
+let mouseRest = null; // where the cursor sat when the round began
 let grappleSources = new Set();
 const me = () => round.pucks[0];
 
@@ -70,7 +71,15 @@ canvas.addEventListener("pointerdown", (e) => {
   else if (!stick) { stick = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); }
 });
 canvas.addEventListener("pointermove", (e) => {
-  if (e.pointerType === "mouse") { mouse = { x: e.clientX, y: e.clientY }; return; }
+  if (e.pointerType === "mouse") {
+    // the cursor is still where the menu button was: don't roll toward it until it really moves
+    if (!mouse) {
+      mouseRest ||= { x: e.clientX, y: e.clientY };
+      if (Math.hypot(e.clientX - mouseRest.x, e.clientY - mouseRest.y) < 14) return;
+    }
+    mouse = { x: e.clientX, y: e.clientY };
+    return;
+  }
   if (stick && e.pointerId === stick.id) {
     stick.x = e.clientX; stick.y = e.clientY;
     // the stick base follows a far-travelled thumb so reversing stays quick
@@ -125,7 +134,7 @@ function startRound() {
   tally = { flingKos: 0, bossKos: 0, grappled: false };
   hudKey = "";
   clearEffects(); coachMiss = 0;
-  stick = null; grappleSources.clear();
+  stick = null; mouse = null; mouseRest = null; grappleSources.clear();
   countdown = 1.2; recorded = false; overDelay = 0; slow = 0; hitStop = 0; acc = 0;
   cam.x = me().x * 0.5; cam.y = me().y * 0.5; cam.scale = targetScale();
   state = "play"; show(null); $("hud").hidden = false;
