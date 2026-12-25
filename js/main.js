@@ -623,7 +623,9 @@ function render(t) {
   if (countdown > 0) banner(countdown > 0.45 ? "Ready…" : "GO!", H * 0.34, 46);
   else {
     const touch = matchMedia("(pointer: coarse)").matches;
-    if (round.t < 3 && !me().anchor) {
+    const lesson = coachStep();
+    // the grapple lesson owns the top of the arena: never print the intro line under it
+    if (round.t < 3 && !me().anchor && !lesson) {
       const boss = round.pucks.some((q) => q.boss);
       banner(profile.rounds === 0 ? (touch ? "Drag to roll. Ram them off!" : "Mouse or WASD to roll. Ram them off!")
         : round.mode === "teams" ? "Teams: knock out the red rings" : round.mode === "crown" ? "Grab the crown and keep it" : `${ARENAS[round.arena].label}: ${ARENAS[round.arena].blurb.toLowerCase()}`, H * 0.2, 18);
@@ -633,7 +635,6 @@ function render(t) {
       if (round.mode === "teams") banner("Watching your team finish", H * 0.2, 18);
       else if (round.mode === "crown") banner(`Back in ${Math.ceil(me().respawn)}…`, H * 0.3, 30);
     }
-    const lesson = coachStep();
     if (lesson === "hold") banner(touch ? "Now try it: HOLD the GRAPPLE button" : "Now try it: HOLD Space or the mouse button", H * 0.2, 18);
     else if (lesson === "swing") { banner("Keep holding…", H * 0.2, 22); banner("wait for the ring to lock on", H * 0.2 + 28, 16); }
     else if (lesson === "release") banner("LET GO!", H * 0.2 + 8, 40);
