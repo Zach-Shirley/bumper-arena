@@ -143,6 +143,7 @@ function show(id) {
   for (const s of ["menu", "paused", "over", "locker"]) $(s).hidden = s !== id;
 }
 function startRound() {
+  recordLeft();
   audio.unlock();
   document.activeElement?.blur?.();
   const names = Object.keys(ARENAS);
@@ -159,23 +160,37 @@ function startRound() {
   updateHud();
 }
 function pause() { state = "pause"; keys.clear(); grappleSources.clear(); stick = null; me().wantAnchor = false; show("paused"); }
-function resume() { document.activeElement?.blur?.(); state = "play"; show(null); }
+function resume() {
+  document.activeElement?.blur?.();
+  // the rope may be all that holds you up: leave a moment to grab it again
+  if (me().anchor) countdown = Math.max(countdown, 0.9);
+  state = "play"; show(null);
+}
 function toMenu() {
+  recordLeft();
   state = "menu"; round = demoRound(); clearEffects();
   $("hud").hidden = true; show("menu"); renderRecord();
 }
 const statKey = () => (mode === "knockout" ? level : `${mode}-${level}`);
-function finish() {
+/** Put this round into the records and unlocks, once. */
+function record() {
+  recorded = true;
   const p = me();
   const m = round.mode;
   const won = m === "teams" ? round.winTeam === p.team : round.winner === p;
-  const place = won ? 1 : m === "crown" ? standings(round).indexOf(p) + 1 : p.place;
   const s = (stats[statKey()] ||= { played: 0, wins: 0, bestKos: 0 });
   const newBest = p.kos > s.bestKos;
   s.played++; if (won) s.wins++; s.bestKos = Math.max(s.bestKos, p.kos);
   save("stats", stats);
   const fresh = recordRound(profile, { mode: m, arena: round.arena, level, won, kos: p.kos, ...tally });
   save("profile", profile);
+  return { p, m, won, s, newBest, fresh };
+}
+// restarting or leaving part-way still counts what you did
+function recordLeft() { if ((state === "play" || state === "pause") && !recorded && round.t > 0) record(); }
+function finish() {
+  const { p, m, won, s, newBest, fresh } = record();
+  const place = won ? 1 : m === "crown" ? standings(round).indexOf(p) + 1 : p.place;
   state = "over";
   $("overtitle").textContent = m === "teams" ? (won ? "Your team wins!" : "Your team is out")
     : m === "crown" ? (won ? "Long may you reign!" : `${round.winner.name} takes the crown`)
@@ -690,7 +705,7 @@ function frame(now) {
     // knockout ends for you when you fall; teams and crown run to their finish
     if (state === "play" && (round.over || (!me().alive && round.mode === "knockout"))) {
       overDelay += dt;
-      if (!recorded && overDelay > 1.1) { recorded = true; overDelay = 0; finish(); }
+      if (!recorded && overDelay > 1.1) { overDelay = 0; finish(); }
     }
     // the menu and result screens keep a bot match going behind them
     if (round.over && state !== "play") {
